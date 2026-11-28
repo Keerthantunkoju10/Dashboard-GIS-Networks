@@ -1887,8 +1887,11 @@ function doPost(e) {
 
   function updateAuthTabSettingsUI() {
     updateCredsDisplay();
+    const creds = getStoredAdminCreds();
     const inlineNewUser = document.getElementById('inlineNewUsername');
-    if (inlineNewUser) inlineNewUser.value = getStoredAdminCreds().username;
+    if (inlineNewUser) {
+      inlineNewUser.value = (creds && creds.username) || (state.currentUser && state.currentUser.username) || state.adminUser || '';
+    }
     const cardLight = document.getElementById('themeChoiceLight');
     const cardDark = document.getElementById('themeChoiceDark');
     if (cardLight) cardLight.classList.toggle('active', state.theme === 'light');
@@ -1896,22 +1899,100 @@ function doPost(e) {
   }
 
   function triggerWelcomePartyBlast(sessionData) {
+    // 1. Multi-Stage Confetti Cannon Bursts
     try {
       if (typeof window.confetti === 'function') {
-        window.confetti({ particleCount: 70, angle: 60, spread: 60, origin: { x: 0.06, y: 0.75 } });
-        window.confetti({ particleCount: 70, angle: 120, spread: 60, origin: { x: 0.94, y: 0.75 } });
+        // Cannon 1 (Left burst)
+        window.confetti({
+          particleCount: 80,
+          angle: 60,
+          spread: 65,
+          origin: { x: 0.05, y: 0.75 },
+          colors: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'],
+          ticks: 280,
+          gravity: 1.1,
+          scalar: 1.15
+        });
+        // Cannon 2 (Right burst)
+        window.confetti({
+          particleCount: 80,
+          angle: 120,
+          spread: 65,
+          origin: { x: 0.95, y: 0.75 },
+          colors: ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#06b6d4'],
+          ticks: 280,
+          gravity: 1.1,
+          scalar: 1.15
+        });
+        // Cannon 3 (Center star burst after 250ms)
+        setTimeout(() => {
+          window.confetti({
+            particleCount: 120,
+            spread: 110,
+            origin: { x: 0.5, y: 0.5 },
+            colors: ['#ffd700', '#ff6b6b', '#48dbfb', '#1dd1a1', '#feca57', '#5f27cd'],
+            shapes: ['star', 'circle'],
+            ticks: 320,
+            gravity: 0.95,
+            scalar: 1.2
+          });
+        }, 250);
+        // Cannon 4 (Golden shimmer after 600ms)
+        setTimeout(() => {
+          window.confetti({
+            particleCount: 60,
+            angle: 90,
+            spread: 140,
+            origin: { x: 0.5, y: 0.35 },
+            colors: ['#ffd700', '#ffa502', '#2ed573', '#1e90ff'],
+            ticks: 250,
+            gravity: 1.2,
+            scalar: 0.9
+          });
+        }, 600);
+      } else {
+        runFallbackDOMConfetti();
       }
-    } catch { /* ignore */ }
+    } catch (e) {
+      console.warn('Confetti error:', e);
+      runFallbackDOMConfetti();
+    }
 
+    // 2. Celebratory Welcome Card Overlay
+    showPartyWelcomeModal(sessionData);
+  }
+
+  function runFallbackDOMConfetti() {
+    const colors = ['#f43f5e', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#06b6d4', '#eab308'];
+    const count = 50;
+    for (let i = 0; i < count; i++) {
+      const p = document.createElement('div');
+      p.className = 'party-confetti-particle';
+      const size = Math.floor(Math.random() * 8 + 6);
+      p.style.width = `${size}px`;
+      p.style.height = `${Math.floor(size * 1.4)}px`;
+      p.style.background = colors[Math.floor(Math.random() * colors.length)];
+      p.style.left = `${Math.random() * 100}vw`;
+      p.style.top = '-20px';
+      p.style.opacity = String(Math.random() * 0.7 + 0.3);
+      p.style.animationDuration = `${Math.random() * 2 + 2}s`;
+      p.style.animationDelay = `${Math.random() * 0.6}s`;
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 4000);
+    }
+  }
+
+  function showPartyWelcomeModal(sessionData) {
     const existing = document.getElementById('partyWelcomeModal');
     if (existing) existing.remove();
+
     const banner = document.createElement('div');
     banner.id = 'partyWelcomeModal';
     banner.className = 'party-welcome-banner';
     const isAdmin = sessionData.role === 'admin';
     banner.innerHTML = `
       <div class="party-welcome-box">
-        <div class="party-emoji-blast">⚡</div>
+        <div class="party-emoji-blast">🎉</div>
         <div>
           <h3 class="party-title">Welcome to GIS Networks Dashboard, ${escapeHtml(sessionData.username)}!</h3>
           <p class="party-subtitle">
@@ -1921,7 +2002,9 @@ function doPost(e) {
         <button type="button" class="party-close-btn" title="Dismiss">&times;</button>
       </div>
     `;
+
     document.body.appendChild(banner);
+
     const closeBtn = banner.querySelector('.party-close-btn');
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {
@@ -1929,12 +2012,13 @@ function doPost(e) {
         setTimeout(() => banner.remove(), 400);
       });
     }
+
     setTimeout(() => {
       if (document.body.contains(banner)) {
         banner.classList.add('closing');
         setTimeout(() => banner.remove(), 400);
       }
-    }, 4200);
+    }, 4500);
   }
 
   function handleLoginSuccess(sessionData) {
