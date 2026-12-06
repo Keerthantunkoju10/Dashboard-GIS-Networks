@@ -1,11 +1,10 @@
 [build]
-  command = "node scripts/build.js"
-  publish = "dist"
+  publish = "."
   functions = "netlify/functions"
 
 [build.environment]
   SECRETS_SCAN_OMIT_KEYS = "GOOGLE_SHEET_ID,GOOGLE_SHEET_NAME,GOOGLE_SHEET_LT_MODEL_GID,GOOGLE_SHEET_HT_MODEL_GID,GOOGLE_SHEET_URL,ADMIN_PASSWORD,USER_USERNAME"
-  SECRETS_SCAN_OMIT_PATHS = ".env.example,assets/network-data-model.js,dist/assets/network-data-model.js,google-apps-script/Code.gs"
+  SECRETS_SCAN_OMIT_PATHS = ".env.example,assets/network-data-model.js,google-apps-script/Code.gs"
 
 [functions]
   node_bundler = "esbuild"
