@@ -692,9 +692,9 @@
       <div class="panel-card">
         <div class="panel-header">
           <div>
-            <h3><i class="fa-solid fa-diagram-project" style="color: #4f46e5; margin-right: 6px;"></i> Updated Network Data Model Explorer (LT &amp; HT)</h3>
+            <h3><i class="fa-solid fa-diagram-project" style="color: #4f46e5; margin-right: 6px;"></i> Updated Network Data Model Explorer</h3>
             <p style="font-size: 11.5px; color: var(--text-muted); margin-top: 2px;">
-              Live schema definitions synced from <em>Updated Network Data Model (LT Network)</em> &amp; <em>Updated Network Data Model (HT Network)</em> tabs
+              Live schema &amp; lookup tabs synced from Google Sheets: <em>LT/HT Network Models</em>, <em>Samagra Name</em>, <em>LT Network</em> &amp; <em>HT Network</em>
             </p>
           </div>
           <div style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -703,6 +703,15 @@
             </button>
             <button type="button" class="tool-btn" id="btnModelHt">
               <i class="fa-solid fa-bolt"></i> HT Network Model
+            </button>
+            <button type="button" class="tool-btn" id="btnModelSamagra">
+              <i class="fa-solid fa-sitemap"></i> Samagra Name
+            </button>
+            <button type="button" class="tool-btn" id="btnModelLtFields">
+              <i class="fa-solid fa-list-check"></i> LT Network
+            </button>
+            <button type="button" class="tool-btn" id="btnModelHtFields">
+              <i class="fa-solid fa-tower-cell"></i> HT Network
             </button>
             <button type="button" class="tool-btn" id="btnDmExportCsv">
               <i class="fa-solid fa-file-csv"></i> Export CSV
@@ -745,7 +754,7 @@
 
         <div class="table-scroll" style="max-height: 540px; overflow-y: auto;">
           <table class="data-table">
-            <thead>
+            <thead id="dmTableHead">
               <tr>
                 <th>SNO</th>
                 <th>Network Asset</th>
@@ -1081,7 +1090,7 @@
     </section>
 
     <footer class="dashboard-footer">
-      GIS Networks Project Performance Management Dashboard &bull; Live Source: Google Sheets (COLONIES, LT &amp; HT Models) &bull; NeoGeoinfo Technologies Limited
+      GIS Networks Project Performance Management Dashboard &bull; Live Source: Google Sheets (COLONIES, LT &amp; HT Models, Samagra Name, LT/HT Network) &bull; NeoGeoinfo Technologies Limited
     </footer>
   </div>
 

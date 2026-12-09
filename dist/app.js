@@ -14,7 +14,10 @@
     sheetGids: {
       colonies: '0',
       ltModel: '531222138',
-      htModel: '181799417'
+      htModel: '181799417',
+      samagraModel: '1605215587',
+      ltNetworkFields: '182006593',
+      htNetworkFields: '706751356'
     },
     sheetUrl: 'https://docs.google.com/spreadsheets/d/1CEYubHBBqS25U4JVbhwZG6GzZxW37QDjcNetnr8WZ88/edit?usp=sharing',
     defaultScriptUrl: '',
@@ -57,9 +60,12 @@
     selectedDrilldownSection: null,
     pendingEdits: loadPendingEdits(),
     dataModel: {
-      activeTab: 'lt', // lt | ht
+      activeTab: 'lt', // lt | ht | samagra | ltFields | htFields
       ltRows: null,
       htRows: null,
+      samagraRows: null,
+      ltFieldsRows: null,
+      htFieldsRows: null,
       loading: false,
       search: '',
       asset: 'ALL',
@@ -1437,8 +1443,75 @@ function doPost(e) {
   }
 
   /* ==========================================================================
-     Network Data Model Explorer (LT Network & HT Network Schema Tabs)
+     Network Data Model Explorer (LT/HT Models, Samagra Name & Field Lists)
      ========================================================================== */
+
+  const DATA_MODEL_TABS = {
+    lt: {
+      buttonId: 'btnModelLt',
+      label: 'LT Network Model',
+      sheetTitle: 'Updated Network Data Model (LT Network)',
+      gidKey: 'ltModel',
+      cacheKey: 'ltRows',
+      bundleKey: 'lt',
+      kind: 'schema',
+      skipHeader: true,
+      colCount: 12,
+      searchPlaceholder: 'Search asset, field name, alias, domain...'
+    },
+    ht: {
+      buttonId: 'btnModelHt',
+      label: 'HT Network Model',
+      sheetTitle: 'Updated Network Data Model (HT Network)',
+      gidKey: 'htModel',
+      cacheKey: 'htRows',
+      bundleKey: 'ht',
+      kind: 'schema',
+      skipHeader: true,
+      colCount: 12,
+      searchPlaceholder: 'Search asset, field name, alias, domain...'
+    },
+    samagra: {
+      buttonId: 'btnModelSamagra',
+      label: 'Samagra Name',
+      sheetTitle: 'Samagra Name',
+      gidKey: 'samagraModel',
+      cacheKey: 'samagraRows',
+      bundleKey: 'samagra',
+      kind: 'samagra',
+      skipHeader: true,
+      colCount: 8,
+      searchPlaceholder: 'Search structure code, name, feature class, pole type...'
+    },
+    ltFields: {
+      buttonId: 'btnModelLtFields',
+      label: 'LT Network',
+      sheetTitle: 'LT Network',
+      gidKey: 'ltNetworkFields',
+      cacheKey: 'ltFieldsRows',
+      bundleKey: 'ltFields',
+      kind: 'matrix',
+      skipHeader: false,
+      colCount: 5,
+      searchPlaceholder: 'Search LT asset or field name...'
+    },
+    htFields: {
+      buttonId: 'btnModelHtFields',
+      label: 'HT Network',
+      sheetTitle: 'HT Network',
+      gidKey: 'htNetworkFields',
+      cacheKey: 'htFieldsRows',
+      bundleKey: 'htFields',
+      kind: 'matrix',
+      skipHeader: false,
+      colCount: 5,
+      searchPlaceholder: 'Search HT asset or field name...'
+    }
+  };
+
+  function getDataModelTabConfig(tabKey) {
+    return DATA_MODEL_TABS[tabKey] || DATA_MODEL_TABS.lt;
+  }
 
   function parseDataModelRows(rawRows) {
     const rows = [];
@@ -1490,16 +1563,72 @@ function doPost(e) {
     return rows;
   }
 
+  function parseSamagraRows(rawRows) {
+    const rows = [];
+    for (let i = 0; i < rawRows.length; i++) {
+      const c = rawRows[i];
+      if (!c || !c.some((v) => v && String(v).trim() !== '')) continue;
+      rows.push({
+        index: rows.length + 1,
+        structureCode: String(c[0] || '').trim(),
+        structureName: String(c[1] || '').trim(),
+        featureClass: String(c[2] || '').trim(),
+        filterOne: String(c[3] || '').trim(),
+        poleType: String(c[4] || '').trim(),
+        height: String(c[5] || '').trim(),
+        stayStrut: String(c[6] || '').trim()
+      });
+    }
+    return rows;
+  }
+
+  function parseFieldMatrixRows(rawRows, sheetTitle) {
+    if (!Array.isArray(rawRows) || rawRows.length === 0) return [];
+    let headerIdx = rawRows.findIndex((r) => Array.isArray(r) && r.filter((v) => String(v || '').trim() !== '').length >= 2);
+    if (headerIdx < 0) headerIdx = 0;
+
+    const headerRow = rawRows[headerIdx] || [];
+    const rows = [];
+    for (let colIdx = 0; colIdx < headerRow.length; colIdx++) {
+      const asset = String(headerRow[colIdx] || '').trim();
+      if (!asset) continue;
+      let fieldOrder = 0;
+      for (let rIdx = headerIdx + 1; rIdx < rawRows.length; rIdx++) {
+        const row = rawRows[rIdx];
+        const fieldName = row && colIdx < row.length ? String(row[colIdx] || '').trim() : '';
+        if (!fieldName) continue;
+        fieldOrder += 1;
+        rows.push({
+          index: rows.length + 1,
+          asset,
+          fieldOrder,
+          fieldName,
+          sourceSheet: sheetTitle
+        });
+      }
+    }
+    return rows;
+  }
+
+  function parseDataModelByTab(tabKey, rawRows) {
+    const cfg = getDataModelTabConfig(tabKey);
+    if (cfg.kind === 'samagra') return parseSamagraRows(rawRows);
+    if (cfg.kind === 'matrix') return parseFieldMatrixRows(rawRows, cfg.sheetTitle);
+    return parseDataModelRows(rawRows);
+  }
+
   function loadBundledDataModel(tabKey) {
     const bundle = window.GIS_NETWORK_DATA_MODEL;
     if (!bundle) return null;
-    const raw = tabKey === 'ht' ? bundle.ht : bundle.lt;
+    const cfg = getDataModelTabConfig(tabKey);
+    const raw = bundle[cfg.bundleKey];
     if (!Array.isArray(raw) || raw.length === 0) return null;
-    return parseDataModelRows(raw);
+    return parseDataModelByTab(tabKey, raw);
   }
 
   async function fetchDataModelTab(tabKey, force = false) {
-    const cacheKey = tabKey === 'ht' ? 'htRows' : 'ltRows';
+    const cfg = getDataModelTabConfig(tabKey);
+    const cacheKey = cfg.cacheKey;
     if (!force && Array.isArray(state.dataModel[cacheKey]) && state.dataModel[cacheKey].length > 0) {
       renderDataModel();
       return;
@@ -1516,32 +1645,33 @@ function doPost(e) {
 
     state.dataModel.loading = true;
     const tbody = document.getElementById('dmTableBody');
-    if (tbody) tbody.innerHTML = `<tr><td colspan="12" class="center" style="padding:26px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading ${tabKey.toUpperCase()} Network Data Model from Google Sheets...</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="${cfg.colCount}" class="center" style="padding:26px;"><i class="fa-solid fa-spinner fa-spin"></i> Loading ${escapeHtml(cfg.label)} from Google Sheets...</td></tr>`;
 
     try {
-      const gid = tabKey === 'ht' ? CONFIG.sheetGids.htModel : CONFIG.sheetGids.ltModel;
+      const gid = CONFIG.sheetGids[cfg.gidKey];
       const csvUrl = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?tqx=out:csv&gid=${gid}&_=${Date.now()}`;
       const res = await fetch(csvUrl, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = await res.text();
       const parsed = parseCSV(text);
-      const liveRows = parseDataModelRows(parsed.slice(1));
+      const rawRows = cfg.skipHeader ? parsed.slice(1) : parsed;
+      const liveRows = parseDataModelByTab(tabKey, rawRows);
 
       const existing = state.dataModel[cacheKey] || loadBundledDataModel(tabKey) || [];
-      if (existing.length > liveRows.length * 2 && liveRows.length < 100) {
+      if (cfg.kind === 'schema' && existing.length > liveRows.length * 2 && liveRows.length < 100) {
         state.dataModel[cacheKey] = existing;
-        showToast(`Google Sheet GViz returned filtered view (${liveRows.length} rows); keeping complete ${existing.length}-row ${tabKey.toUpperCase()} Excel model.`, 'info');
+        showToast(`Google Sheet GViz returned filtered view (${liveRows.length} rows); keeping complete ${existing.length}-row ${cfg.label}.`, 'info');
       } else if (liveRows.length > 0) {
         state.dataModel[cacheKey] = liveRows;
-        showToast(`Reloaded ${formatIndianNumber(liveRows.length)} ${tabKey.toUpperCase()} Network schema rows from Google Sheet.`, 'success');
+        showToast(`Reloaded ${formatIndianNumber(liveRows.length)} ${cfg.label} rows from Google Sheet.`, 'success');
       }
     } catch (err) {
       const fallback = state.dataModel[cacheKey] || loadBundledDataModel(tabKey);
       if (fallback && fallback.length > 0) {
         state.dataModel[cacheKey] = fallback;
-        showToast(`Using bundled complete ${tabKey.toUpperCase()} Network Data Model (${formatIndianNumber(fallback.length)} rows).`, 'info');
+        showToast(`Using bundled complete ${cfg.label} (${formatIndianNumber(fallback.length)} rows).`, 'info');
       } else {
-        showToast(`Failed to load ${tabKey.toUpperCase()} Network Data Model: ${err.message}`, 'error');
+        showToast(`Failed to load ${cfg.label}: ${err.message}`, 'error');
         state.dataModel[cacheKey] = [];
       }
     } finally {
@@ -1550,86 +1680,242 @@ function doPost(e) {
     }
   }
 
+  function renderDmPills(countsMap, allLabel) {
+    const pillsEl = document.getElementById('dmAssetPills');
+    if (!pillsEl) return;
+    const items = Array.from(countsMap.keys()).sort();
+    pillsEl.innerHTML = `<button type="button" class="asset-pill ${state.dataModel.asset === 'ALL' ? 'active' : ''}" data-dm-asset="ALL">${escapeHtml(allLabel)} <span class="asset-pill-count">${items.length}</span></button>` +
+      items.map((key) => {
+        const info = countsMap.get(key);
+        const badge = typeof info === 'object' ? info.fields : info;
+        const title = typeof info === 'object' ? `${info.fields} fields / ${info.rows} rows` : `${info} rows`;
+        return `<button type="button" class="asset-pill ${state.dataModel.asset === key ? 'active' : ''}" data-dm-asset="${escapeHtml(key)}" title="${escapeHtml(title)}">${escapeHtml(key)} <span class="asset-pill-count">${badge}</span></button>`;
+      }).join('');
+
+    pillsEl.querySelectorAll('[data-dm-asset]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.dataModel.asset = btn.getAttribute('data-dm-asset');
+        state.dataModel.showAll = false;
+        renderDataModel();
+      });
+    });
+  }
+
+  function setSelectOptions(el, values, allLabel, selectedVal, visible = true) {
+    if (!el) return 'ALL';
+    el.style.display = visible ? '' : 'none';
+    if (!visible) return 'ALL';
+    el.innerHTML = `<option value="ALL">${escapeHtml(allLabel)} (${values.length})</option>` +
+      values.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+    const nextVal = values.includes(selectedVal) ? selectedVal : 'ALL';
+    el.value = nextVal;
+    return nextVal;
+  }
+
+  function renderDmStats(cards) {
+    const statsEl = document.getElementById('dmStatsGrid');
+    if (!statsEl) return;
+    statsEl.innerHTML = cards.map((c) => `
+      <div class="admin-stat-box ${c.color}"><div class="as-label">${escapeHtml(c.label)}</div><div class="as-val">${c.valueHtml}</div></div>
+    `).join('');
+  }
+
   function renderDataModel() {
     const active = state.dataModel.activeTab;
-    const rows = state.dataModel[active === 'ht' ? 'htRows' : 'ltRows'] || [];
+    const cfg = getDataModelTabConfig(active);
+    const rows = state.dataModel[cfg.cacheKey] || [];
 
-    const btnLt = document.getElementById('btnModelLt');
-    const btnHt = document.getElementById('btnModelHt');
-    if (btnLt) btnLt.className = `tool-btn ${active === 'lt' ? 'primary' : ''}`;
-    if (btnHt) btnHt.className = `tool-btn ${active === 'ht' ? 'primary' : ''}`;
-
-    const assetFieldCounts = new Map();
-    rows.forEach((r) => {
-      if (!r.effAsset) return;
-      if (!assetFieldCounts.has(r.effAsset)) assetFieldCounts.set(r.effAsset, { rows: 0, fields: 0 });
-      const entry = assetFieldCounts.get(r.effAsset);
-      entry.rows += 1;
-      if (r.field) entry.fields += 1;
+    Object.entries(DATA_MODEL_TABS).forEach(([key, tabCfg]) => {
+      const btn = document.getElementById(tabCfg.buttonId);
+      if (btn) btn.className = `tool-btn ${active === key ? 'primary' : ''}`;
     });
 
-    const assets = Array.from(assetFieldCounts.keys()).sort();
-    const geoms = Array.from(new Set(rows.map((r) => r.effGeom).filter(Boolean))).sort();
-
-    const pillsEl = document.getElementById('dmAssetPills');
-    if (pillsEl) {
-      pillsEl.innerHTML = `<button type="button" class="asset-pill ${state.dataModel.asset === 'ALL' ? 'active' : ''}" data-dm-asset="ALL">All Assets <span class="asset-pill-count">${assets.length}</span></button>` +
-        assets.map((a) => {
-          const info = assetFieldCounts.get(a);
-          return `<button type="button" class="asset-pill ${state.dataModel.asset === a ? 'active' : ''}" data-dm-asset="${escapeHtml(a)}" title="${info.fields} fields / ${info.rows} rows">${escapeHtml(a)} <span class="asset-pill-count">${info.fields}</span></button>`;
-        }).join('');
-
-      pillsEl.querySelectorAll('[data-dm-asset]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.dataModel.asset = btn.getAttribute('data-dm-asset');
-          state.dataModel.showAll = false;
-          renderDataModel();
-        });
-      });
-    }
+    const searchInput = document.getElementById('dmSearchInput');
+    if (searchInput) searchInput.placeholder = cfg.searchPlaceholder;
 
     const assetSel = document.getElementById('dmAssetFilter');
-    if (assetSel) {
-      const prev = state.dataModel.asset;
-      assetSel.innerHTML = `<option value="ALL">All Network Assets (${assets.length})</option>` +
-        assets.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
-      assetSel.value = assets.includes(prev) ? prev : 'ALL';
-    }
-
     const geomSel = document.getElementById('dmGeomFilter');
-    if (geomSel) {
-      const prev = state.dataModel.geom;
-      geomSel.innerHTML = `<option value="ALL">All Geometries (${geoms.length})</option>` +
-        geoms.map((g) => `<option value="${escapeHtml(g)}">${escapeHtml(g)}</option>`).join('');
-      geomSel.value = geoms.includes(prev) ? prev : 'ALL';
-    }
-
-    const fieldRows = rows.filter((r) => r.field);
-    const mandatoryCount = fieldRows.filter((r) => r.mo.toUpperCase() === 'M').length;
-    const optionalCount = fieldRows.filter((r) => r.mo.toUpperCase() === 'O').length;
-
-    const statsEl = document.getElementById('dmStatsGrid');
-    if (statsEl) {
-      statsEl.innerHTML = `
-        <div class="admin-stat-box blue"><div class="as-label">Network Assets</div><div class="as-val">${assets.length}</div></div>
-        <div class="admin-stat-box lavender"><div class="as-label">Total Fields</div><div class="as-val">${formatIndianNumber(fieldRows.length)}</div></div>
-        <div class="admin-stat-box green"><div class="as-label">Mandatory (M)</div><div class="as-val">${formatIndianNumber(mandatoryCount)}</div></div>
-        <div class="admin-stat-box mint"><div class="as-label">Total Spec Rows</div><div class="as-val">${formatIndianNumber(rows.length)} <span style="font-size:11px;font-weight:600;">(${optionalCount} Opt)</span></div></div>
-      `;
-    }
-
+    const moSel = document.getElementById('dmMoFilter');
+    const thead = document.getElementById('dmTableHead');
+    const tbody = document.getElementById('dmTableBody');
     const q = (state.dataModel.search || '').toLowerCase();
-    const aFilter = state.dataModel.asset;
-    const gFilter = state.dataModel.geom;
-    const moFilter = state.dataModel.mo;
 
-    const filtered = rows.filter((r) => {
-      if (aFilter !== 'ALL' && r.effAsset !== aFilter) return false;
-      if (gFilter !== 'ALL' && r.effGeom !== gFilter) return false;
-      if (moFilter !== 'ALL' && r.effMo.toUpperCase() !== moFilter) return false;
-      if (!q) return true;
-      return `${r.effAsset} ${r.effFc} ${r.effGeom} ${r.effField} ${r.effAlias} ${r.enumVal} ${r.domainName} ${r.dataType} ${r.remarks}`.toLowerCase().includes(q);
-    });
+    let filtered = [];
+    let headerHtml = '';
+    let renderRow = () => '';
+
+    if (cfg.kind === 'samagra') {
+      const fcCounts = new Map();
+      rows.forEach((r) => {
+        if (!r.featureClass) return;
+        fcCounts.set(r.featureClass, (fcCounts.get(r.featureClass) || 0) + 1);
+      });
+      const featureClasses = Array.from(fcCounts.keys()).sort();
+      const filters = Array.from(new Set(rows.map((r) => r.filterOne).filter(Boolean))).sort();
+      const poleTypes = Array.from(new Set(rows.map((r) => r.poleType).filter(Boolean))).sort();
+
+      renderDmPills(fcCounts, 'All Feature Classes');
+      state.dataModel.asset = setSelectOptions(assetSel, featureClasses, 'All Feature Classes', state.dataModel.asset, true);
+      state.dataModel.geom = setSelectOptions(geomSel, filters, 'All Voltage / Filters', state.dataModel.geom, true);
+      state.dataModel.mo = setSelectOptions(moSel, poleTypes, 'All Pole Types', state.dataModel.mo, true);
+
+      renderDmStats([
+        { color: 'blue', label: 'Total Structures', valueHtml: formatIndianNumber(rows.length) },
+        { color: 'lavender', label: 'Feature Classes', valueHtml: formatIndianNumber(featureClasses.length) },
+        { color: 'green', label: 'Voltage / Filters', valueHtml: formatIndianNumber(filters.length) },
+        { color: 'mint', label: 'Pole Types', valueHtml: formatIndianNumber(poleTypes.length) }
+      ]);
+
+      filtered = rows.filter((r) => {
+        if (state.dataModel.asset !== 'ALL' && r.featureClass !== state.dataModel.asset) return false;
+        if (state.dataModel.geom !== 'ALL' && r.filterOne !== state.dataModel.geom) return false;
+        if (state.dataModel.mo !== 'ALL' && r.poleType !== state.dataModel.mo) return false;
+        if (!q) return true;
+        return `${r.structureCode} ${r.structureName} ${r.featureClass} ${r.filterOne} ${r.poleType} ${r.height} ${r.stayStrut}`.toLowerCase().includes(q);
+      });
+
+      headerHtml = `<tr>
+        <th>#</th>
+        <th>Structure Code</th>
+        <th>Structure Name</th>
+        <th>Feature Class</th>
+        <th class="center">Voltage / Filter</th>
+        <th>Pole Type</th>
+        <th class="center">Height</th>
+        <th class="center">Stay / Strut</th>
+      </tr>`;
+
+      renderRow = (r) => `<tr>
+        <td>${r.index}</td>
+        <td><code>${escapeHtml(r.structureCode)}</code></td>
+        <td><strong>${escapeHtml(r.structureName)}</strong></td>
+        <td>${escapeHtml(r.featureClass)}</td>
+        <td class="center">${r.filterOne ? `<span class="geom-badge">${escapeHtml(r.filterOne)}</span>` : ''}</td>
+        <td>${escapeHtml(r.poleType)}</td>
+        <td class="center">${escapeHtml(r.height)}</td>
+        <td class="center">${r.stayStrut ? `<span class="mo-badge ${r.stayStrut.toUpperCase() === 'YES' ? 'm' : 'o'}">${escapeHtml(r.stayStrut)}</span>` : ''}</td>
+      </tr>`;
+    } else if (cfg.kind === 'matrix') {
+      const assetCounts = new Map();
+      rows.forEach((r) => {
+        if (!r.asset) return;
+        assetCounts.set(r.asset, (assetCounts.get(r.asset) || 0) + 1);
+      });
+      const assets = Array.from(assetCounts.keys());
+      const uniqueFields = new Set(rows.map((r) => r.fieldName.toLowerCase()));
+      const maxFields = assetCounts.size ? Math.max(...assetCounts.values()) : 0;
+
+      renderDmPills(assetCounts, 'All Assets');
+      state.dataModel.asset = setSelectOptions(assetSel, assets, 'All Network Assets', state.dataModel.asset, true);
+      state.dataModel.geom = setSelectOptions(geomSel, [], '', 'ALL', false);
+      state.dataModel.mo = setSelectOptions(moSel, [], '', 'ALL', false);
+
+      renderDmStats([
+        { color: 'blue', label: 'Network Assets', valueHtml: formatIndianNumber(assets.length) },
+        { color: 'lavender', label: 'Total Asset Fields', valueHtml: formatIndianNumber(rows.length) },
+        { color: 'green', label: 'Unique Field Names', valueHtml: formatIndianNumber(uniqueFields.size) },
+        { color: 'mint', label: 'Max Fields / Asset', valueHtml: formatIndianNumber(maxFields) }
+      ]);
+
+      filtered = rows.filter((r) => {
+        if (state.dataModel.asset !== 'ALL' && r.asset !== state.dataModel.asset) return false;
+        if (!q) return true;
+        return `${r.asset} ${r.fieldName} ${r.sourceSheet}`.toLowerCase().includes(q);
+      });
+
+      headerHtml = `<tr>
+        <th>#</th>
+        <th>Network Asset</th>
+        <th class="center">Field #</th>
+        <th>Field Name</th>
+        <th>Sheet Tab</th>
+      </tr>`;
+
+      renderRow = (r) => `<tr>
+        <td>${r.index}</td>
+        <td><strong>${escapeHtml(r.asset)}</strong></td>
+        <td class="center"><span class="geom-badge">${r.fieldOrder}</span></td>
+        <td><code>${escapeHtml(r.fieldName)}</code></td>
+        <td>${escapeHtml(r.sourceSheet)}</td>
+      </tr>`;
+    } else {
+      const assetFieldCounts = new Map();
+      rows.forEach((r) => {
+        if (!r.effAsset) return;
+        if (!assetFieldCounts.has(r.effAsset)) assetFieldCounts.set(r.effAsset, { rows: 0, fields: 0 });
+        const entry = assetFieldCounts.get(r.effAsset);
+        entry.rows += 1;
+        if (r.field) entry.fields += 1;
+      });
+
+      const assets = Array.from(assetFieldCounts.keys()).sort();
+      const geoms = Array.from(new Set(rows.map((r) => r.effGeom).filter(Boolean))).sort();
+
+      renderDmPills(assetFieldCounts, 'All Assets');
+      state.dataModel.asset = setSelectOptions(assetSel, assets, 'All Network Assets', state.dataModel.asset, true);
+      state.dataModel.geom = setSelectOptions(geomSel, geoms, 'All Geometries', state.dataModel.geom, true);
+      if (moSel) {
+        moSel.style.display = '';
+        moSel.innerHTML = `<option value="ALL">Mandatory &amp; Optional</option><option value="M">Mandatory (M)</option><option value="O">Optional (O)</option>`;
+        moSel.value = ['ALL', 'M', 'O'].includes(state.dataModel.mo) ? state.dataModel.mo : 'ALL';
+        state.dataModel.mo = moSel.value;
+      }
+
+      const fieldRows = rows.filter((r) => r.field);
+      const mandatoryCount = fieldRows.filter((r) => r.mo.toUpperCase() === 'M').length;
+      const optionalCount = fieldRows.filter((r) => r.mo.toUpperCase() === 'O').length;
+
+      renderDmStats([
+        { color: 'blue', label: 'Network Assets', valueHtml: formatIndianNumber(assets.length) },
+        { color: 'lavender', label: 'Total Fields', valueHtml: formatIndianNumber(fieldRows.length) },
+        { color: 'green', label: 'Mandatory (M)', valueHtml: formatIndianNumber(mandatoryCount) },
+        { color: 'mint', label: 'Total Spec Rows', valueHtml: `${formatIndianNumber(rows.length)} <span style="font-size:11px;font-weight:600;">(${optionalCount} Opt)</span>` }
+      ]);
+
+      const aFilter = state.dataModel.asset;
+      const gFilter = state.dataModel.geom;
+      const moFilter = state.dataModel.mo;
+
+      filtered = rows.filter((r) => {
+        if (aFilter !== 'ALL' && r.effAsset !== aFilter) return false;
+        if (gFilter !== 'ALL' && r.effGeom !== gFilter) return false;
+        if (moFilter !== 'ALL' && r.effMo.toUpperCase() !== moFilter) return false;
+        if (!q) return true;
+        return `${r.effAsset} ${r.effFc} ${r.effGeom} ${r.effField} ${r.effAlias} ${r.enumVal} ${r.domainName} ${r.dataType} ${r.remarks}`.toLowerCase().includes(q);
+      });
+
+      headerHtml = `<tr>
+        <th>SNO</th>
+        <th>Network Asset</th>
+        <th>Feature Class</th>
+        <th class="center">Geometry</th>
+        <th>Field Name (DB)</th>
+        <th>Alias Name</th>
+        <th>Enum</th>
+        <th>Domain Name</th>
+        <th class="center">M/O</th>
+        <th>Data Type</th>
+        <th>Length</th>
+        <th>Remarks</th>
+      </tr>`;
+
+      renderRow = (r) => `<tr>
+        <td>${escapeHtml(r.sno)}</td>
+        <td><strong>${escapeHtml(r.asset || '↳ ' + r.effAsset)}</strong></td>
+        <td>${escapeHtml(r.fc)}</td>
+        <td class="center">${r.geom ? `<span class="geom-badge">${escapeHtml(r.geom)}</span>` : ''}</td>
+        <td><code>${escapeHtml(r.field)}</code></td>
+        <td>${escapeHtml(r.alias)}</td>
+        <td>${escapeHtml(r.enumVal)}</td>
+        <td>${escapeHtml(r.domainName)}</td>
+        <td class="center">${r.mo ? `<span class="mo-badge ${r.mo.toLowerCase() === 'm' ? 'm' : 'o'}">${escapeHtml(r.mo)}</span>` : ''}</td>
+        <td>${escapeHtml(r.dataType)}</td>
+        <td>${escapeHtml(r.length)}</td>
+        <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.remarks)}">${escapeHtml(r.remarks)}</td>
+      </tr>`;
+    }
+
+    if (thead) thead.innerHTML = headerHtml;
 
     const limit = state.dataModel.showAll ? filtered.length : 400;
     const slice = filtered.slice(0, limit);
@@ -1650,38 +1936,38 @@ function doPost(e) {
       }
     }
 
-    const tbody = document.getElementById('dmTableBody');
     if (!tbody) return;
     if (!slice.length) {
-      tbody.innerHTML = `<tr><td colspan="12" class="center" style="padding:24px; color:var(--text-muted);">No matching schema rows found.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="${cfg.colCount}" class="center" style="padding:24px; color:var(--text-muted);">No matching rows found.</td></tr>`;
       return;
     }
 
-    tbody.innerHTML = slice.map((r) => `
-      <tr>
-        <td>${escapeHtml(r.sno)}</td>
-        <td><strong>${escapeHtml(r.asset || '↳ ' + r.effAsset)}</strong></td>
-        <td>${escapeHtml(r.fc)}</td>
-        <td class="center">${r.geom ? `<span class="geom-badge">${escapeHtml(r.geom)}</span>` : ''}</td>
-        <td><code>${escapeHtml(r.field)}</code></td>
-        <td>${escapeHtml(r.alias)}</td>
-        <td>${escapeHtml(r.enumVal)}</td>
-        <td>${escapeHtml(r.domainName)}</td>
-        <td class="center">${r.mo ? `<span class="mo-badge ${r.mo.toLowerCase() === 'm' ? 'm' : 'o'}">${escapeHtml(r.mo)}</span>` : ''}</td>
-        <td>${escapeHtml(r.dataType)}</td>
-        <td>${escapeHtml(r.length)}</td>
-        <td style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${escapeHtml(r.remarks)}">${escapeHtml(r.remarks)}</td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = slice.map(renderRow).join('');
+  }
+
+  function getDataModelExportSpec(tabKey) {
+    const cfg = getDataModelTabConfig(tabKey);
+    const rows = state.dataModel[cfg.cacheKey] || [];
+    if (cfg.kind === 'samagra') {
+      const headers = ['structure_code', 'structure_name', 'Feature Class', 'filter_one', 'Pole Type', 'Height', 'Stay/Strut'];
+      const valuesList = rows.map((r) => [r.structureCode, r.structureName, r.featureClass, r.filterOne, r.poleType, r.height, r.stayStrut]);
+      return { cfg, headers, valuesList };
+    }
+    if (cfg.kind === 'matrix') {
+      const headers = ['#', 'Network Asset', 'Field #', 'Field Name', 'Sheet Tab'];
+      const valuesList = rows.map((r) => [r.index, r.asset, r.fieldOrder, r.fieldName, r.sourceSheet]);
+      return { cfg, headers, valuesList };
+    }
+    const headers = ['SNO', 'Network Asset (ObjectName)', 'Feature Class (Alias Name)', 'Geometry', 'FieldNameinDatabase', 'Alias Name', 'Enumerator List', 'DomainName', 'M/O', 'Data Type', 'Length', 'Remarks'];
+    const valuesList = rows.map((r) => [r.sno, r.asset, r.fc, r.geom, r.field, r.alias, r.enumVal, r.domainName, r.mo, r.dataType, r.length, r.remarks]);
+    return { cfg, headers, valuesList };
   }
 
   function exportDataModelCSV() {
     const active = state.dataModel.activeTab;
-    const rows = state.dataModel[active === 'ht' ? 'htRows' : 'ltRows'] || [];
-    const headers = ['SNO', 'Network Asset (ObjectName)', 'Feature Class (Alias Name)', 'Geometry', 'FieldNameinDatabase', 'Alias Name', 'Enumerator List', 'DomainName', 'M/O', 'Data Type', 'Length', 'Remarks'];
+    const { cfg, headers, valuesList } = getDataModelExportSpec(active);
     const lines = [headers.join(',')];
-    rows.forEach((r) => {
-      const vals = [r.sno, r.asset, r.fc, r.geom, r.field, r.alias, r.enumVal, r.domainName, r.mo, r.dataType, r.length, r.remarks];
+    valuesList.forEach((vals) => {
       lines.push(vals.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
     });
     const blob = new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
@@ -1691,7 +1977,7 @@ function doPost(e) {
     a.download = `Network_Data_Model_${active.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast(`Exported ${formatIndianNumber(rows.length)} ${active.toUpperCase()} schema rows to CSV`, 'success');
+    showToast(`Exported ${formatIndianNumber(valuesList.length)} ${cfg.label} rows to CSV`, 'success');
   }
 
   function exportDataModelExcel() {
@@ -1700,25 +1986,17 @@ function doPost(e) {
       return;
     }
     const active = state.dataModel.activeTab;
-    const rows = (state.dataModel[active === 'ht' ? 'htRows' : 'ltRows'] || []).map((r) => ({
-      SNO: r.sno,
-      'Network Asset (ObjectName)': r.asset,
-      'Feature Class (Alias Name)': r.fc,
-      Geometry: r.geom,
-      FieldNameinDatabase: r.field,
-      'Alias Name': r.alias,
-      'Enumerator List': r.enumVal,
-      DomainName: r.domainName,
-      'M/O': r.mo,
-      'Data Type': r.dataType,
-      Length: r.length,
-      Remarks: r.remarks
-    }));
-    const ws = XLSX.utils.json_to_sheet(rows);
+    const { cfg, headers, valuesList } = getDataModelExportSpec(active);
+    const sheetRows = valuesList.map((vals) => {
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = vals[idx]; });
+      return obj;
+    });
+    const ws = XLSX.utils.json_to_sheet(sheetRows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, `${active.toUpperCase()} Network Model`);
+    XLSX.utils.book_append_sheet(wb, ws, cfg.label.slice(0, 31));
     XLSX.writeFile(wb, `Network_Data_Model_${active.toUpperCase()}_${new Date().toISOString().slice(0, 10)}.xlsx`);
-    showToast(`Exported ${formatIndianNumber(rows.length)} ${active.toUpperCase()} schema rows to Excel`, 'success');
+    showToast(`Exported ${formatIndianNumber(sheetRows.length)} ${cfg.label} rows to Excel`, 'success');
   }
 
   /* ==========================================================================
@@ -2642,19 +2920,17 @@ function doPost(e) {
     });
 
     // Network Data Model Controls
-    document.getElementById('btnModelLt').addEventListener('click', () => {
-      state.dataModel.activeTab = 'lt';
-      state.dataModel.asset = 'ALL';
-      state.dataModel.geom = 'ALL';
-      state.dataModel.showAll = false;
-      fetchDataModelTab('lt', false);
-    });
-    document.getElementById('btnModelHt').addEventListener('click', () => {
-      state.dataModel.activeTab = 'ht';
-      state.dataModel.asset = 'ALL';
-      state.dataModel.geom = 'ALL';
-      state.dataModel.showAll = false;
-      fetchDataModelTab('ht', false);
+    Object.entries(DATA_MODEL_TABS).forEach(([tabKey, tabCfg]) => {
+      const btn = document.getElementById(tabCfg.buttonId);
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        state.dataModel.activeTab = tabKey;
+        state.dataModel.asset = 'ALL';
+        state.dataModel.geom = 'ALL';
+        state.dataModel.mo = 'ALL';
+        state.dataModel.showAll = false;
+        fetchDataModelTab(tabKey, false);
+      });
     });
     document.getElementById('btnDmExportCsv').addEventListener('click', exportDataModelCSV);
     document.getElementById('btnDmExportXlsx').addEventListener('click', exportDataModelExcel);
