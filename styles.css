@@ -35,6 +35,10 @@
   padding: 0;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 html, body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   background-color: var(--bg-page);
@@ -42,12 +46,19 @@ html, body {
   font-size: 13px;
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 .dashboard-shell {
   max-width: 1480px;
   margin: 0 auto;
   padding: 14px 18px 28px;
+  animation: dashboardReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes dashboardReveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 /* ==========================================================================
@@ -232,7 +243,7 @@ html, body {
   padding: 11px 16px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.18s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background 0.22s ease;
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
@@ -241,7 +252,12 @@ html, body {
 
 .primary-tab:hover {
   border-color: #9bb5d6;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 35, 68, 0.08);
+}
+
+.primary-tab:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .primary-tab .pt-title {
@@ -305,6 +321,12 @@ html, body {
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease;
+}
+
+.exec-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(15, 35, 68, 0.1);
 }
 
 .exec-kpi-head {
@@ -397,7 +419,7 @@ html, body {
   align-items: center;
   gap: 9px;
   cursor: pointer;
-  transition: all 0.16s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, background 0.22s ease;
   box-shadow: var(--shadow-sm);
   text-align: left;
   min-width: 0;
@@ -405,7 +427,12 @@ html, body {
 
 .view-tab-btn:hover {
   border-color: #93b0d4;
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 35, 68, 0.08);
+}
+
+.view-tab-btn:active {
+  transform: translateY(0) scale(0.985);
 }
 
 .view-tab-icon {
@@ -419,6 +446,11 @@ html, body {
   justify-content: center;
   font-size: 13px;
   flex-shrink: 0;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.22s ease, color 0.22s ease;
+}
+
+.view-tab-btn:hover .view-tab-icon {
+  transform: scale(1.08);
 }
 
 .view-tab-text {
@@ -561,12 +593,18 @@ html, body {
   font-weight: 600;
   cursor: pointer;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
 }
 
 .tool-btn:hover {
   background: #f1f5fb;
   border-color: #94aecf;
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 35, 68, 0.08);
+}
+
+.tool-btn:active {
+  transform: translateY(0) scale(0.98);
 }
 
 .tool-btn.primary {
@@ -608,11 +646,27 @@ html, body {
 
 .view-section.active {
   display: block;
-  animation: fadeIn 0.2s ease;
+  animation: fadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes fadeIn {
-  from { opacity: 0; transform: translateY(4px); }
+  from { opacity: 0; transform: translateY(10px) scale(0.996); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.view-section.active .panel-card,
+.view-section.active .chart-card,
+.view-section.active .perf-banner,
+.view-section.active .performer-box,
+.view-section.active .mini-kpi-card,
+.view-section.active .task-completion-card,
+.view-section.active .source-summary-note,
+.view-section.active .admin-stat-box {
+  animation: cardRiseIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes cardRiseIn {
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
@@ -669,6 +723,12 @@ html, body {
   border-radius: 10px;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.mini-kpi-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(15, 35, 68, 0.09);
 }
 
 .mini-kpi-head {
@@ -732,7 +792,7 @@ html, body {
   height: 100%;
   border-radius: 999px;
   background: linear-gradient(90deg, #2563eb, #10b981);
-  transition: width 0.4s ease;
+  transition: width 0.65s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .source-summary-note {
@@ -784,6 +844,12 @@ html, body {
   border-radius: 11px;
   overflow: hidden;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.performer-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(15, 35, 68, 0.09);
 }
 
 .performer-box.top {
@@ -877,6 +943,12 @@ html, body {
   border-radius: var(--radius-md);
   padding: 15px 16px;
   box-shadow: var(--shadow-sm);
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.chart-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(15, 35, 68, 0.09);
 }
 
 .chart-card-head {
@@ -911,6 +983,7 @@ html, body {
   padding: 16px;
   box-shadow: var(--shadow-sm);
   margin-bottom: 14px;
+  transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.24s ease;
 }
 
 .panel-header {
@@ -958,6 +1031,7 @@ html, body {
   color: var(--text-dark);
   background: #ffffff;
   outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
 }
 
 .control-input:focus,
@@ -1011,7 +1085,7 @@ html, body {
 
 .data-table tbody tr {
   border-bottom: 1px solid #e7eef6;
-  transition: background 0.12s ease;
+  transition: background-color 0.18s ease;
 }
 
 .data-table tbody tr:nth-child(even) {
@@ -1103,12 +1177,17 @@ html, body {
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .asset-pill:hover {
   border-color: var(--indigo-start);
-  transform: translateY(-1px);
+  transform: translateY(-1.5px);
+  box-shadow: 0 3px 8px rgba(67, 56, 202, 0.12);
+}
+
+.asset-pill:active {
+  transform: translateY(0) scale(0.97);
 }
 
 .asset-pill.active {
@@ -1652,7 +1731,12 @@ html, body {
   font-size: 12.5px;
   font-weight: 700;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.admin-subtab:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 35, 68, 0.08);
 }
 
 .admin-subtab.active {
@@ -1674,6 +1758,12 @@ html, body {
   padding: 10px 12px;
   text-align: center;
   border: 1px solid transparent;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-stat-box:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(15, 35, 68, 0.08);
 }
 
 .admin-stat-box .as-label {
@@ -1903,6 +1993,7 @@ html, body {
 
 .modal-backdrop.open {
   display: flex;
+  animation: modalBackdropIn 0.22s ease forwards;
 }
 
 .modal-dialog {
@@ -1915,6 +2006,20 @@ html, body {
   max-height: 92vh;
   display: flex;
   flex-direction: column;
+}
+
+.modal-backdrop.open .modal-dialog {
+  animation: modalDialogIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes modalBackdropIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes modalDialogIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 .modal-header {
@@ -1937,6 +2042,11 @@ html, body {
   color: #ffffff;
   font-size: 18px;
   cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+}
+
+.modal-close:hover {
+  transform: rotate(90deg) scale(1.1);
 }
 
 .modal-body {
@@ -1998,7 +2108,7 @@ html, body {
   display: flex;
   align-items: center;
   gap: 9px;
-  animation: slideIn 0.2s ease;
+  animation: slideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .toast.success { background: #065f46; }
@@ -2006,8 +2116,8 @@ html, body {
 .toast.warn { background: #92400e; }
 
 @keyframes slideIn {
-  from { opacity: 0; transform: translateX(18px); }
-  to { opacity: 1; transform: translateX(0); }
+  from { opacity: 0; transform: translateX(22px) scale(0.98); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
 }
 
 .dashboard-footer {
